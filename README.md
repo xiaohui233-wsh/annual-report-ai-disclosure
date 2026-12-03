@@ -76,6 +76,28 @@ python scripts/app.py
 3. 在「结果可视化」页查看图表与明细，点击行查看命中句的词典/LLM 双口径对照，
    筛选后导出 CSV / Excel。
 
+## 界面预览
+
+### 年报获取（`/collect`）
+
+在线下载（股票代码 + 年份区间，按渠道顺序回退）、本地上传、整目录导入，
+以及统一寻址用的年报台账（代码/年份/标题/披露日期/来源/格式/状态）。
+
+![年报获取页](docs/collect.png)
+
+### 识别流程（`/pipeline`）
+
+完整链路：MD&A 切分 -> 质检与句段层 -> AI 词典扫描 -> 命中句层 -> LLM 判断 -> 企业-年聚合，
+支持单步执行、一键全跑、指定企业-年试跑与断点续跑。
+
+![识别流程页](docs/pipeline.png)
+
+### 结果可视化（`/results`）
+
+年度披露趋势、披露层级分布、分类词频（词典 vs LLM 确认）与 Top10 确认词频企业-年。
+
+![结果可视化页](docs/results.png)
+
 ## 目录结构
 
 ```text
@@ -108,3 +130,7 @@ config/settings.yaml 年份窗口、渠道顺序、LLM 并发等
   `python -m src.pipeline.ai_freq` 等（见各模块 `__main__`）。
 - 上交所渠道的公告查询可用，但其 PDF 下载有反爬 JS 挑战，实际下载由
   巨潮/深交所渠道承接；渠道顺序可在 `config/settings.yaml` 调整。
+
+## 许可
+
+本项目基于 [MIT License](LICENSE) 开源。
