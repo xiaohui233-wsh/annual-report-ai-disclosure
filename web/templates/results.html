@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+{% block title %}结果可视化 · 年报文本 AI 披露识别平台{% endblock %}
+{% block head_extra %}
+<style>.chart-box { background: #fff; border: 1px solid var(--gray-200); border-radius: 10px; }</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-stack" x-data="resultsPage()" x-cloak>
+
+  <div class="page-head"><h1>结果可视化</h1>
+    <span class="help">企业-年 AI 披露指标：词典口径 + LLM 确认口径</span>
+  </div>
+
+  <div class="banner-err" x-show="err" x-text="err"></div>
+
+  <!-- 统计卡片 -->
+  <div class="stat-grid">
+    <div class="stat-card"><div class="v" x-text="summary.total_keys ?? '-'"></div><div class="k">企业-年</div></div>
+    <div class="stat-card"><div class="v" x-text="summary.confirmed_sent ?? '-'"></div><div class="k">LLM 确认披露句</div></div>
+    <div class="stat-card"><div class="v" x-text="levelNames[3] + ' ' + (summary.disc_level?.['3'] ?? 0)"></div><div class="k">实质披露（deploy/supply）</div></div>
+    <div class="stat-card"><div class="v" x-text="(summary.trend?.length ? (summary.trend.at(-1).coverage * 100).toFixed(1) + '%' : '-')"></div><div class="k">最近年度披露覆盖率</div></div>
+  </div>
+
+  <!-- 图表区 -->
+  <div class="chart-grid">
+    <div class="card"><div class="card-header"><h2 class="card-title">年度披露趋势</h2></div>
+      <div class="chart-box" id="chart-trend"></div></div>
+    <div class="card"><div class="card-header"><h2 class="card-title">披露层级分布</h2></div>
+      <div class="chart-box" id="chart-level"></div></div>
+    <div class="card"><div class="card-header"><h2 class="card-title">分类词频（词典 vs LLM 确认）</h2></div>
+      <div class="chart-box" id="chart-cats"></div></div>
+    <div class="card"><div class="card-header"><h2 class="card-title">Top10 确认词频企业-年</h2></div>
+      <div class="chart-box" id="chart-top"></div></div>
+  </div>
+
+  <!-- 筛选工具栏 -->
+  <div class="card">
+    <div class="card-header"><h2 class="card-title">指标明细表</h2>
+      <div class="flex gap-2">
+        <button class="btn btn-secondary btn-sm" @click="exportData('csv')">导出 CSV</button>
+        <button class="btn btn-secondary btn-sm" @click="exportData('xlsx')">导出 Excel</button>
+      </div>
+    </div>
+    <div class="toolbar-row">
+      <input class="form-input" style="width: 160px" x-model="fStkcd" @input="debounceLoad()"
+             placeholder="代码包含…">
+      <input type="number" class="form-input" style="width: 110px" x-model="fYear" @input="debounceLoad()"
+             placeholder="年份">
+      <select class="form-select" x-model="fLevel" @change="load()">
+        <option value="-1">全部层级</option>
+        <option value="3">3 实质披露</option>
+        <option value="2">2 意向披露</option>
+        <option value="1">1 仅提及</option>
+        <option value="0">0 无披露</option>
+      </select>
+      <span class="help" x-text="'共 ' + total + ' 条'"></span>
+    </div>
+    <div style="margin-top: 10px; overflow-x: auto">
+      <table class="app-table">
+        <thead><tr>
+          <th>代码</th><th>年份</th><th>披露层级</th><th>LLM确认词频</th><th>确认句数</th>
+          <th>deploy</th><th>supply</th><th>talk</th><th>intent</th><th>mention</th><th>词典词频</th><th>MD&A字数</th>
+        </tr></thead>
+        <tbody>
+          <template x-for="r in rows" :key="r.stkcd + '-' + r.year">
+            <tr style="cursor: pointer" @click="detail(r)">
+              <td x-text="r.stkcd"></td>
+              <td x-text="r.year"></td>
+              <td><span class="badge badge-level-3" :class="'badge-level-' + r.disc_level"
+                         x-text="r.disc_level + ' ' + levelNames[r.disc_level]"></span></td>
+              <td class="num" x-text="r.ai_freq_llm"></td>
+              <td class="num" x-text="r.n_conf_sent"></td>
+              <td class="num" x-text="r.deploy_w"></td>
+              <td class="num" x-text="r.supply_w"></td>
+              <td class="num" x-text="r.talk_w"></td>
+              <td class="num" x-text="r.intent_freq_llm"></td>
+              <td class="num" x-text="r.mention_freq_llm"></td>
+              <td class="num" x-text="r.raw_freq"></td>
+              <td class="num" x-text="r.n_char"></td>
+            </tr>
+          </template>
+          <tr x-show="!rows.length"><td colspan="12" class="help">暂无数据或无匹配结果</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="toolbar-row" style="margin-top: 10px">
+      <button class="btn btn-secondary btn-sm" @click="prev()" :disabled="page <= 1">上一页</button>
+      <span class="help" x-text="'第 ' + page + ' 页'"></span>
+      <button class="btn btn-secondary btn-sm" @click="next()" :disabled="page * size >= total">下一页</button>
+    </div>
+  </div>
+
+  <!-- 命中句明细 -->
+  <div class="card" x-show="detailRows">
+    <div class="card-header">
+      <h2 class="card-title" x-text="detailRows ? '命中句明细：' + detailStkcd + ' / ' + detailYear + '（点击行查看）' : ''"></h2>
+      <button class="btn btn-secondary btn-sm" @click="detailRows = null">关闭</button>
+    </div>
+    <table class="app-table">
+      <thead><tr><th style="width: 45%">句子</th><th>词典词</th><th>词典类别</th><th>LLM 判断</th><th>LLM 类别</th><th>理由</th></tr></thead>
+      <tbody>
+        <template x-for="s in detailRows || []" :key="s.seg_id">
+          <tr>
+            <td style="max-width: 420px" x-text="s.text"></td>
+            <td x-text="s.ai_terms"></td>
+            <td x-text="s.cats_rule || s.top"></td>
+            <td><span class="badge" :class="s.llm_flag === 1 ? 'badge-ok' : (s.llm_flag === -1 ? 'badge-bad' : 'badge-warn')"
+                       x-text="s.llm_flag === null ? '未跑' : (s.llm_flag === 1 ? '确认AI' : (s.llm_flag === -1 ? '失败' : '否'))"></span></td>
+            <td x-text="s.llm_cats || '-'"></td>
+            <td style="max-width: 160px" x-text="s.llm_rationale || '-'"></td>
+          </tr>
+        </template>
+        <tr x-show="detailRows && !detailRows.length"><td colspan="6" class="help">该企业-年无词典命中句</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function resultsPage() {
+  const echartsWait = setInterval(() => {
+    if (window.echarts) { clearInterval(echartsWait); this.draw(); }
+  }, 200);
+  return {
+    summary: {}, rows: [], total: 0, page: 1, size: 50,
+    fStkcd: '', fYear: '', fLevel: '-1', err: '',
+    detailRows: null, detailStkcd: '', detailYear: '',
+    levelNames: {0: '无披露', 1: '仅提及', 2: '意向披露', 3: '实质披露'},
+    charts: {},
+    timer: null,
+
+    async init() { await this.load(); },
+    qs() {
+      return '?page=' + this.page + '&size=' + this.size +
+        '&stkcd=' + encodeURIComponent(this.fStkcd) +
+        '&year=' + (this.fYear || 0) + '&disc_level=' + this.fLevel;
+    },
+    async load() {
+      this.err = '';
+      try {
+        this.summary = await fetch('/api/results/summary').then(r => { if (!r.ok) throw r; return r.json(); });
+        this.draw();
+        let t = await fetch('/api/results/table' + this.qs()).then(r => r.json());
+        this.rows = t.rows; this.total = t.total;
+      } catch (e) {
+        this.rows = []; this.total = 0;
+        this.err = e.status === 404 ? '暂无识别结果：请先在「识别流程」页完成全流程' : '加载失败';
+      }
+    },
+    debounceLoad() { clearTimeout(this.timer); this.timer = setTimeout(() => this.load(), 400); },
+    prev() { this.page--; this.load(); },
+    next() { this.page++; this.load(); },
+    async detail(r) {
+      this.detailStkcd = r.stkcd; this.detailYear = r.year;
+      let s = await fetch('/api/results/sentences?stkcd=' + r.stkcd + '&year=' + r.year).then(x => x.json());
+      this.detailRows = s.rows;
+    },
+    exportData(fmt) { window.open('/api/results/export?fmt=' + fmt + (this.fStkcd ? '&stkcd=' + encodeURIComponent(this.fStkcd) : '') + '&year=' + (this.fYear || 0) + '&disc_level=' + this.fLevel); },
+    draw() {
+      if (!window.echarts || !this.summary.trend) return;
+      const C = this.summary;
+      const mk = (id) => {
+        if (this.charts[id]) { this.charts[id].dispose(); }
+        this.charts[id] = echarts.init(document.getElementById(id));
+        return this.charts[id];
+      };
+      // 年度趋势
+      if (C.trend?.length) mk('chart-trend').setOption({
+        tooltip: {trigger: 'axis'},
+        legend: {data: ['披露覆盖率', '平均确认词频']},
+        xAxis: {type: 'category', data: C.trend.map(t => t.year)},
+        yAxis: [{type: 'value', axisLabel: {formatter: '{value}%'}, max: 100},
+                {type: 'value'}],
+        series: [
+          {name: '披露覆盖率', type: 'line', smooth: true, areaStyle: {opacity: .15},
+           data: C.trend.map(t => +(t.coverage * 100).toFixed(1))},
+          {name: '平均确认词频', type: 'line', yAxisIndex: 1, smooth: true,
+           data: C.trend.map(t => +t.mean_freq.toFixed(2))},
+        ]});
+      // 披露层级饼图
+      const lv = C.disc_level || {};
+      mk('chart-level').setOption({
+        tooltip: {trigger: 'item'},
+        series: [{type: 'pie', radius: ['40%', '70%'],
+          data: [0, 1, 2, 3].filter(k => lv[k]).map(k => ({name: k + ' ' + this.levelNames[k], value: lv[k]}))}]});
+      // 分类词频
+      const cats = C.categories || {};
+      mk('chart-cats').setOption({
+        tooltip: {},
+        xAxis: {type: 'category', data: ['deploy', 'supply', 'talk(intent+mention)', 'intent', 'mention', '词典原始']},
+        yAxis: {type: 'value'},
+        series: [{type: 'bar', barMaxWidth: 40, itemStyle: {color: '#3f4a3c'},
+          data: [cats.deploy_w || 0, cats.supply_w || 0, cats.talk_w || 0,
+                 cats.intent_freq_llm || 0, cats.mention_freq_llm || 0, cats.raw_freq || 0]}]});
+      // Top10
+      if (C.top?.length) mk('chart-top').setOption({
+        tooltip: {},
+        grid: {left: 120},
+        xAxis: {type: 'value'},
+        yAxis: {type: 'category', inverse: true,
+                data: C.top.map(t => t.stkcd + ' (' + t.year + ')')},
+        series: [{type: 'bar', barMaxWidth: 18, itemStyle: {color: '#b7791f'},
+                  data: C.top.map(t => t.ai_freq_llm)}]});
+    },
+  };
+}
+document.addEventListener('alpine:init', () => Alpine.data('resultsPage', resultsPage));
+</script>
+{% endblock %}

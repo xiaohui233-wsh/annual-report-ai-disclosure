@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}识别流程 · 年报文本 AI 披露识别平台{% endblock %}
+
+{% block content %}
+<div class="page-stack" x-data="pipelinePage()" x-cloak>
+
+  <div class="page-head"><h1>识别流程</h1>
+    <span class="help">五步管线：切分 MD&A -> 质检句段 -> 词典扫描 -> LLM 判断 -> 企业-年聚合；支持单步执行或一键全跑</span>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h2 class="card-title">执行</h2></div>
+    <div class="toolbar-row">
+      <button class="btn btn-primary" @click="run('all')" :disabled="busy">一键全跑</button>
+      <span class="help">单步：</span>
+      <template x-for="s in steps" :key="s.key">
+        <button class="btn btn-secondary" @click="run(s.key)" :disabled="busy" x-text="s.label"></button>
+      </template>
+    </div>
+    <div class="toolbar-row" style="margin-top: 12px">
+      <label class="help">LLM 试跑句数上限（0=全量）
+        <input type="number" class="form-input" style="width: 110px" x-model.number="llmLimit">
+      </label>
+      <label class="help">指定企业-年（仅单步 mda/qa/freq/hits 生效，如 000001:2023）
+        <input class="form-input" style="width: 220px" x-model="keys" placeholder="000001:2023,600000:2023">
+      </label>
+      <label class="help"><input type="checkbox" x-model="full"> 全量重切 MD&A</label>
+    </div>
+    <p class="help" style="margin-top: 8px">
+      LLM 判断需在项目根目录配置 .env（复制 .env.example 填入 DEEPSEEK_API_KEY）；
+      断点续跑：中断后重跑同一命令自动跳过已完成句。
+    </p>
+  </div>
+
+  <div class="banner-err" x-show="err" x-text="err"></div>
+
+  <div class="card" x-show="busy || log.length">
+    <div class="card-header">
+      <h2 class="card-title">执行进度</h2>
+      <span class="help" x-text="statusText"></span>
+    </div>
+    <pre class="log-preview" x-text="log.join('\n') || '等待后台开始……'"></pre>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function pipelinePage() {
+  return {
+    steps: [], busy: false, jobId: '', log: [], err: '',
+    llmLimit: 0, keys: '', full: false, pollTimer: null,
+
+    async init() {
+      this.steps = await fetch('/api/pipeline/steps').then(r => r.json());
+    },
+    async run(step) {
+      this.err = '';
+      let resp = await fetch('/api/pipeline/run', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({step: step, full: this.full, keys: this.keys,
+                              llm_limit: this.llmLimit})
+      });
+      if (!resp.ok) { this.err = (await resp.json()).detail; return; }
+      this.watch((await resp.json()).job_id);
+    },
+    watch(jobId) {
+      this.busy = true; this.jobId = jobId; this.log = [];
+      clearInterval(this.pollTimer);
+      this.pollTimer = setInterval(async () => {
+        let s = await fetch('/api/pipeline/job/' + jobId).then(r => r.json());
+        this.log = s.log || [];
+        if (s.status !== 'running') {
+          clearInterval(this.pollTimer); this.busy = false;
+          if (s.status === 'error') this.err = s.error;
+        }
+      }, 1500);
+    },
+    get statusText() { return this.busy ? '运行中……' : (this.log.length ? '已结束' : ''); },
+  };
+}
+document.addEventListener('alpine:init', () => Alpine.data('pipelinePage', pipelinePage));
+</script>
+{% endblock %}

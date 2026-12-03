@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+
+# 运行数据：年报原文、中间切片、识别结果（体积大且可再生）
+data/
+
+# IDE 与系统
+.ruff_cache/
+.DS_Store
+Thumbs.db

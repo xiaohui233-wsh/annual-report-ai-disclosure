@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}系统自检 · 年报文本 AI 披露识别平台{% endblock %}
+
+{% block content %}
+<div class="page-stack" x-data="systemPage()" x-cloak>
+
+  <div class="page-head"><h1>系统自检</h1>
+    <span class="help">依赖、密钥、数据目录、词典与下载渠道连通性</span>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h2 class="card-title">检查项</h2>
+      <button class="btn btn-secondary btn-sm" @click="load()" :disabled="busy">重新检查</button>
+    </div>
+    <table class="app-table">
+      <thead><tr><th style="width: 260px">项目</th><th style="width: 90px">状态</th><th>详情</th></tr></thead>
+      <tbody>
+        <template x-for="it in items" :key="it.label">
+          <tr>
+            <td x-text="it.label"></td>
+            <td><span class="badge" :class="it.ok ? 'badge-ok' : 'badge-warn'" x-text="it.ok ? '正常' : '注意'"></span></td>
+            <td x-text="it.detail" style="word-break: break-all"></td>
+          </tr>
+        </template>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h2 class="card-title">下载渠道连通性</h2></div>
+    <table class="app-table">
+      <thead><tr><th style="width: 160px">渠道</th><th style="width: 90px">状态</th><th>详情</th></tr></thead>
+      <tbody>
+        <template x-for="c in channels" :key="c.name">
+          <tr>
+            <td x-text="c.name"></td>
+            <td><span class="badge" :class="c.ok ? 'badge-ok' : 'badge-bad'" x-text="c.ok ? '可达' : '不可达'"></span></td>
+            <td x-text="c.detail"></td>
+          </tr>
+        </template>
+      </tbody>
+    </table>
+    <p class="help" style="margin-top: 8px">
+      当前配置年份窗口 <span x-text="settings.year_min + '-' + settings.year_max"></span>，
+      渠道顺序 <span x-text="(settings.download_channels || []).join(' -> ')"></span>
+      （config/settings.yaml 可改）。
+    </p>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function systemPage() {
+  return {
+    items: [], channels: [], settings: {}, busy: false,
+    async init() { await this.load(); },
+    async load() {
+      this.busy = true;
+      let r = await fetch('/api/system/checks').then(r => r.json());
+      this.items = r.items; this.channels = r.channels; this.settings = r.settings;
+      this.busy = false;
+    },
+  };
+}
+document.addEventListener('alpine:init', () => Alpine.data('systemPage', systemPage));
+</script>
+{% endblock %}

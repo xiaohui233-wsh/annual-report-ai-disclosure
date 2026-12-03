@@ -1,0 +1,13 @@
+# Python 依赖（年报文本 AI 披露识别平台）
+# 安装：pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
+fastapi>=0.110
+uvicorn>=0.29
+jinja2>=3.1
+python-dotenv>=1.0
+pandas>=2.0
+pyarrow>=14.0
+requests>=2.31
+pdfplumber>=0.11
+python-docx>=1.1
+PyYAML>=6.0
+openpyxl>=3.1

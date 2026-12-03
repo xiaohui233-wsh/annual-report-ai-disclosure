@@ -1,0 +1,142 @@
+/* 年报文本 AI 披露识别平台 -- 全局样式 */
+
+:root {
+  --sidebar-w:   128px;
+  --paper:       #e7e2d8;
+  --card:        #f3efe6;
+  --ink:         #2c2824;
+  --primary:     #3f4a3c;
+  --primary-dark:#2c3329;
+  --primary-light:#e4dfd4;
+  --success:     #2f8a4e;
+  --warning:     #b7791f;
+  --danger:      #c43c3c;
+  --gray-100:    #e7e0d4;
+  --gray-200:    #d9d2c6;
+  --gray-400:    #9a9288;
+  --gray-500:    #6f6860;
+  --gray-600:    #524c46;
+  --gray-900:    #2c2824;
+}
+
+html, body {
+  font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+  font-size: 14px;
+  line-height: 1.55;
+  background: var(--paper);
+  color: var(--ink);
+  margin: 0;
+  padding: 0;
+}
+
+/* ===================== 应用外壳（左侧导航） ===================== */
+.app-shell { display: flex; min-height: 100vh; }
+.app-sidebar {
+  width: var(--sidebar-w);
+  background: var(--primary-dark);
+  color: #d9d2c6;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 10px;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.sidebar-brand { display: flex; align-items: center; gap: 10px; padding: 6px 8px 18px; text-decoration: none; }
+.sb-brand-mark {
+  width: 38px; height: 38px; border-radius: 9px;
+  background: var(--primary-light); color: var(--primary-dark);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; font-weight: 700; flex-shrink: 0;
+}
+.sb-brand-name, .sb-brand-sub { display: block; color: #d9d2c6; font-size: 12px; line-height: 1.3; }
+.sb-brand-name { font-weight: 600; }
+.sidebar-group { font-size: 11px; color: #8a9384; padding: 4px 8px; margin: 4px 0 2px; }
+.sidebar-btn {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 10px; border-radius: 8px;
+  color: #cfc8bb; text-decoration: none; font-size: 13px;
+  transition: background .15s;
+}
+.sidebar-btn:hover { background: rgba(255,255,255,.08); }
+.sidebar-btn.active-step { background: var(--primary-light); color: var(--primary-dark); font-weight: 600; }
+.sb-step { font-size: 11px; opacity: .7; width: 20px; font-family: Consolas, monospace; }
+.sidebar-btn-bottom { margin-top: auto; }
+.app-workspace { flex: 1; min-width: 0; }
+.app-main { max-width: 1360px; margin: 0 auto; padding: 24px; }
+
+/* ===================== 页面骨架 ===================== */
+.page-stack { display: flex; flex-direction: column; gap: 16px; }
+.page-head h1 { margin: 0; font-size: 20px; }
+.page-head { display: flex; align-items: baseline; gap: 12px; }
+.help { font-size: 13px; color: var(--gray-500); }
+
+/* ===================== 卡片 ===================== */
+.card {
+  background: var(--card);
+  border: 1px solid var(--gray-200);
+  border-radius: 12px;
+  padding: 18px 20px;
+  box-shadow: 0 1px 3px rgba(0,0,0,.04);
+}
+.card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.card-title { margin: 0; font-size: 15px; font-weight: 600; }
+
+/* ===================== 表单与按钮 ===================== */
+.form-input, .form-select, .form-textarea {
+  background: #fff; border: 1px solid var(--gray-200); border-radius: 8px;
+  padding: 8px 10px; font-size: 13px; color: var(--ink); outline: none;
+}
+.form-input:focus, .form-select:focus { border-color: var(--primary); }
+.form-textarea { width: 100%; }
+.btn {
+  border: none; border-radius: 8px; padding: 9px 16px;
+  font-size: 13px; cursor: pointer; font-weight: 500;
+  transition: opacity .15s;
+}
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:hover:not(:disabled) { background: var(--primary-dark); }
+.btn-secondary { background: var(--gray-100); color: var(--gray-900); }
+.btn-danger { background: transparent; color: var(--danger); border: 1px solid var(--danger); }
+.btn-sm { padding: 5px 10px; font-size: 12px; }
+.toolbar-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+/* ===================== 表格 ===================== */
+.app-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.app-table th {
+  text-align: left; padding: 8px 10px; background: var(--gray-100);
+  border-bottom: 2px solid var(--gray-200); font-weight: 600; white-space: nowrap;
+}
+.app-table td { padding: 7px 10px; border-bottom: 1px solid var(--gray-200); }
+.app-table tr:hover td { background: rgba(63,74,60,.05); }
+.num { text-align: right; font-family: Consolas, monospace; }
+
+/* ===================== 统计卡片与徽标 ===================== */
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.stat-card { background: #fff; border: 1px solid var(--gray-200); border-radius: 10px; padding: 14px 16px; }
+.stat-card .v { font-size: 22px; font-weight: 700; color: var(--primary-dark); }
+.stat-card .k { font-size: 12px; color: var(--gray-500); }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 12px; }
+.badge-ok { background: rgba(47,138,78,.12); color: var(--success); }
+.badge-warn { background: rgba(183,121,31,.12); color: var(--warning); }
+.badge-bad { background: rgba(196,60,60,.12); color: var(--danger); }
+.badge-level-0 { background: var(--gray-100); color: var(--gray-600); }
+.badge-level-1 { background: rgba(154,146,136,.2); color: var(--gray-600); }
+.badge-level-2 { background: rgba(183,121,31,.15); color: var(--warning); }
+.badge-level-3 { background: rgba(47,138,78,.15); color: var(--success); }
+
+/* ===================== 日志与图表 ===================== */
+.log-preview {
+  font-family: Consolas, monospace; font-size: 12px;
+  background: #fff; border: 1px solid var(--gray-200);
+  border-radius: 8px; padding: 10px 12px; margin: 0;
+  max-height: 480px; overflow-y: auto; white-space: pre-wrap;
+}
+.chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 960px) { .chart-grid { grid-template-columns: 1fr; } }
+.chart-box { height: 320px; }
+
+/* ===================== 提示条 ===================== */
+.banner-err { background: rgba(196,60,60,.1); color: var(--danger); border: 1px solid var(--danger); border-radius: 8px; padding: 10px 14px; }
+.banner-ok { background: rgba(47,138,78,.1); color: var(--success); border: 1px solid var(--success); border-radius: 8px; padding: 10px 14px; }
+[x-cloak] { display: none !important; }

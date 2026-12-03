@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+{% block title %}年报获取 · 年报文本 AI 披露识别平台{% endblock %}
+
+{% block content %}
+<div class="page-stack" x-data="collectPage()" x-cloak>
+
+  <div class="page-head"><h1>年报获取</h1>
+    <span class="help">在线下载（多渠道回退）或本地上传，全部登记到元数据台账；识别流程只按台账寻址</span>
+  </div>
+
+  <div class="stat-grid">
+    <div class="stat-card"><div class="v" x-text="stats.total || 0"></div><div class="k">有效年报总数</div></div>
+    <div class="stat-card"><div class="v" x-text="Object.keys(stats.by_year || {}).length"></div><div class="k">覆盖年份数</div></div>
+    <div class="stat-card"><div class="v" x-text="Object.keys(stats.by_source || {}).join('/') || '-'"></div><div class="k">来源</div></div>
+    <div class="stat-card"><div class="v" x-text="Object.keys(stats.by_format || {}).join('/') || '-'"></div><div class="k">格式</div></div>
+  </div>
+
+  <!-- 在线下载 -->
+  <div class="card">
+    <div class="card-header"><h2 class="card-title">在线下载</h2>
+      <span class="help">渠道顺序：<span x-text="channels.join(' -> ')"></span>，前一渠道失败自动回退</span>
+    </div>
+    <div class="toolbar-row">
+      <input class="form-input" style="width: 300px" x-model="codes"
+             placeholder="股票代码，逗号分隔：000001,600000">
+      <label class="help">起始年份
+        <input type="number" class="form-input" style="width: 100px" x-model.number="yearMin">
+      </label>
+      <label class="help">结束年份
+        <input type="number" class="form-input" style="width: 100px" x-model.number="yearMax">
+      </label>
+      <select class="form-select" x-model="channel">
+        <option value="">按配置顺序</option>
+        <template x-for="c in channels" :key="c"><option :value="c" x-text="c"></option></template>
+      </select>
+      <button class="btn btn-primary" @click="download()" :disabled="busy">开始下载</button>
+    </div>
+  </div>
+
+  <!-- 本地上传 -->
+  <div class="card">
+    <div class="card-header"><h2 class="card-title">本地上传</h2>
+      <span class="help">支持 <span x-text="formats.join(' / ')"></span>；文件名含六位代码+年份可自动识别，否则需补填</span>
+    </div>
+    <div class="toolbar-row">
+      <input type="file" multiple accept=".pdf,.txt,.docx,.md" @change="pick($event)">
+      <button class="btn btn-primary" @click="upload()" :disabled="!pickedFiles.length || busy"
+              x-text="pending.length ? '补填后导入（' + pending.length + '）' : '上传导入'"></button>
+    </div>
+    <div x-show="pending.length" style="margin-top: 12px">
+      <table class="app-table">
+        <thead><tr><th>文件</th><th>股票代码</th><th>年份</th></tr></thead>
+        <tbody>
+          <template x-for="(p, i) in pending" :key="p.filename">
+            <tr>
+              <td x-text="p.filename"></td>
+              <td><input class="form-input" style="width: 110px" maxlength="6" x-model="pending[i].stkcd" placeholder="如 000001"></td>
+              <td><input class="form-input" style="width: 90px" type="number" x-model.number="pending[i].year" placeholder="如 2023"></td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 整目录导入 -->
+  <div class="card">
+    <div class="card-header"><h2 class="card-title">整目录导入</h2>
+      <span class="help">批量导入本地年报目录；文件名无法推断代码/年份的文件会列出但不登记</span>
+    </div>
+    <div class="toolbar-row">
+      <input class="form-input" style="width: 480px" x-model="importDir"
+             placeholder="本地年报目录绝对路径">
+      <button class="btn btn-secondary" @click="importDirRun()" :disabled="busy || !importDir">目录导入</button>
+    </div>
+  </div>
+
+  <div class="banner-err" x-show="err" x-text="err"></div>
+
+  <!-- 任务日志 -->
+  <div class="card" x-show="busy || log.length">
+    <div class="card-header">
+      <h2 class="card-title">任务进度</h2>
+      <span class="help" x-text="statusText"></span>
+    </div>
+    <pre class="log-preview" x-text="log.join('\n') || '等待后台开始……'"></pre>
+  </div>
+
+  <!-- 台账列表 -->
+  <div class="card">
+    <div class="card-header"><h2 class="card-title">年报台账</h2>
+      <span class="help" x-text="(manifest.length ? manifest.length : 0) + ' 条记录'"></span>
+    </div>
+    <div style="max-height: 420px; overflow-y: auto">
+      <table class="app-table">
+        <thead><tr><th>代码</th><th>年份</th><th>标题</th><th>披露日期</th><th>来源</th><th>格式</th><th>状态</th><th></th></tr></thead>
+        <tbody>
+          <template x-for="r in manifest" :key="r.report_id">
+            <tr>
+              <td x-text="r.stkcd"></td>
+              <td x-text="r.year"></td>
+              <td x-text="r.title" style="max-width: 380px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap"></td>
+              <td x-text="r.announce_date || '-'"></td>
+              <td x-text="r.source"></td>
+              <td x-text="r.format"></td>
+              <td><span class="badge" :class="r.status === 'active' ? 'badge-ok' : 'badge-warn'" x-text="r.status"></span></td>
+              <td><button class="btn btn-danger btn-sm" @click="remove(r.report_id)">删除</button></td>
+            </tr>
+          </template>
+          <tr x-show="!manifest.length"><td colspan="8" class="help">暂无记录：先在线下载或上传年报</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function collectPage() {
+  return {
+    channels: [], formats: [], manifest: [], stats: {},
+    codes: '', yearMin: 2023, yearMax: 2023, channel: '',
+    importDir: '', pickedFiles: [], pending: [],
+    busy: false, jobId: '', log: [], err: '', pollTimer: null,
+
+    async init() {
+      let r = await fetch('/api/collect/channels').then(r => r.json());
+      this.channels = r.channels; this.formats = r.formats;
+      await this.refresh();
+    },
+    async refresh() {
+      let r = await fetch('/api/collect/manifest').then(r => r.json());
+      this.manifest = r.rows; this.stats = r.stats;
+    },
+    async download() {
+      this.err = '';
+      let resp = await fetch('/api/collect/download', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({codes: this.codes, year_min: this.yearMin,
+                              year_max: this.yearMax, channel: this.channel})
+      });
+      if (!resp.ok) { this.err = (await resp.json()).detail; return; }
+      this.watch((await resp.json()).job_id);
+    },
+    pick(e) {
+      this.pickedFiles = Array.from(e.target.files);
+      this.pending = [];
+      // 文件名可自动识别的直接上传，识别不了的进补填表
+      const rx6 = /(?<!\d)\d{6}(?!\d)/, rxY = /(?<!\d)(19|20)\d{2}(?!\d)/;
+      this.pickedFiles.forEach(f => {
+        const s = (f.name.match(rx6) || [])[0], y = (f.name.match(rxY) || [])[0];
+        if (!(s && y)) this.pending.push({filename: f.name, file: f, stkcd: '', year: ''});
+      });
+    },
+    async upload() {
+      this.err = '';
+      const auto = this.pickedFiles.filter(f => !this.pending.some(p => p.file === f));
+      const fd = new FormData();
+      auto.forEach(f => fd.append('files', f));
+      if (auto.length) {
+        let resp = await fetch('/api/collect/import', {method: 'POST', body: fd});
+        if (!resp.ok) { this.err = (await resp.json()).detail; return; }
+        let r = await resp.json();
+        r.pending.forEach(p => this.pending.push({filename: p.filename, file: null, nameOnly: p.filename, stkcd: '', year: ''}));
+      }
+      const manual = this.pending.filter(p => p.stkcd && p.year);
+      if (manual.length) {
+        const fd2 = new FormData();
+        manual.forEach(p => fd2.append('files', p.file || new Blob([]), p.nameOnly || p.file.name));
+        let resp = await fetch('/api/collect/import-confirm?stkcds=' +
+            encodeURIComponent(manual.map(p => p.stkcd).join(',')) + '&years=' +
+            encodeURIComponent(manual.map(p => p.year).join(',')),
+            {method: 'POST', body: fd2});
+        if (!resp.ok) { this.err = (await resp.json()).detail; return; }
+        this.pending = this.pending.filter(p => !(p.stkcd && p.year));
+      }
+      this.pickedFiles = [];
+      await this.refresh();
+    },
+    async importDirRun() {
+      this.err = '';
+      let resp = await fetch('/api/collect/import-dir', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({directory: this.importDir})
+      });
+      if (!resp.ok) { this.err = (await resp.json()).detail; return; }
+      this.watch((await resp.json()).job_id);
+    },
+    async remove(id) {
+      await fetch('/api/collect/report/' + id, {method: 'DELETE'});
+      await this.refresh();
+    },
+    watch(jobId) {
+      this.busy = true; this.jobId = jobId; this.log = [];
+      clearInterval(this.pollTimer);
+      this.pollTimer = setInterval(async () => {
+        let s = await fetch('/api/collect/job/' + jobId).then(r => r.json());
+        this.log = s.log || [];
+        if (s.status !== 'running') {
+          clearInterval(this.pollTimer); this.busy = false;
+          if (s.status === 'error') this.err = s.error;
+          await this.refresh();
+        }
+      }, 1500);
+    },
+    get statusText() { return this.busy ? '运行中……' : (this.log.length ? '已结束' : ''); },
+  };
+}
+document.addEventListener('alpine:init', () => Alpine.data('collectPage', collectPage));
+</script>
+{% endblock %}

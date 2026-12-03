@@ -1,0 +1,24 @@
+# 平台全局配置：业务参数集中在此，路径由 src/config.py 统一派生
+
+# 年报文本的年份窗口（下载与识别均按此窗口）
+year_min: 2018
+year_max: 2025
+
+# 下载渠道：按顺序尝试，前一个失败自动回退到下一个
+# 可选实现见 src/pipeline/channels/（cninfo / szse / sse）
+download_channels: [cninfo, szse, sse]
+# 相邻两次公告查询/下载请求的最小间隔（秒），避免触发限流
+request_interval: 1.5
+# 单渠道单次任务的请求超时（秒）
+request_timeout: 30
+
+# LLM 判断
+llm:
+  # 逐句并发数
+  workers: 16
+  # 单句最大输出 token
+  max_tokens: 800
+  # 每句请求超时（秒）
+  timeout: 90
+  # 失败句末尾重试轮数
+  retry_rounds: 3

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}年报文本 AI 披露识别平台{% endblock %}</title>
+    <link rel="stylesheet" href="/static/css/main.css?v=1">
+    <script defer src="/static/js/echarts.min.js"></script>
+    <script defer src="https://unpkg.com/alpinejs@3.13.5/dist/cdn.min.js"></script>
+    <style>[x-cloak] { display: none !important; }</style>
+    {% block head_extra %}{% endblock %}
+</head>
+<body>
+<div class="app-shell">
+  <aside class="app-sidebar">
+    <a href="/collect" class="sidebar-brand" title="年报文本 AI 披露识别平台">
+      <span class="sb-brand-mark">年</span>
+      <span>
+        <span class="sb-brand-name">年报文本</span>
+        <span class="sb-brand-sub">AI 披露识别平台</span>
+      </span>
+    </a>
+    <nav aria-label="主功能">
+      <p class="sidebar-group">识别链路</p>
+      <a href="/collect" class="sidebar-btn {% if active=='collect' %}active-step{% endif %}">
+        <span class="sb-step">01</span><span>年报获取</span>
+      </a>
+      <a href="/pipeline" class="sidebar-btn {% if active=='pipeline' %}active-step{% endif %}">
+        <span class="sb-step">02</span><span>识别流程</span>
+      </a>
+      <a href="/results" class="sidebar-btn {% if active=='results' %}active-step{% endif %}">
+        <span class="sb-step">03</span><span>结果可视化</span>
+      </a>
+    </nav>
+    <a href="/system" class="sidebar-btn sidebar-btn-bottom {% if active=='system' %}active-step{% endif %}">
+      <span class="sb-step">04</span><span>系统</span>
+    </a>
+  </aside>
+
+  <div class="app-workspace">
+    <main class="app-main">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% block scripts %}{% endblock %}
+</body>
+</html>
